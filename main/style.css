@@ -379,6 +379,12 @@ footer{
     cursor: pointer;
     text-decoration: underline;
 }
+
+/* The sorting arrow sits right after the header's text instead of on a line of its own */
+.sort-arrow {
+    display: inline-block;
+    margin-left: 0.25em;
+}
 /* Optional: hover highlight on rows */
 .leaderboard-table tbody tr:hover td {
     background-color: rgba(211, 214, 216, 0.05);
