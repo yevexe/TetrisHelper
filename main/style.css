@@ -385,8 +385,9 @@ footer{
     text-decoration: underline;
 }
 
-/* Every sortable header keeps room for the arrow, so showing it doesn't move the columns */
-.leaderboard-table thead th:not(#num):not(#deleteCol)::after {
+/* Every sortable header keeps room for the arrow, so showing it doesn't move the columns.
+   :where() gives the exclusions no weight, so the aria-sort rules below can make the arrow visible */
+.leaderboard-table thead th:where(:not(#num):not(#deleteCol))::after {
     content: "▲";
     display: inline-block;
     margin-left: 0.25em;
