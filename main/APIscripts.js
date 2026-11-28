@@ -310,28 +310,22 @@ let sortClickCount = 0;
 let lastSortedColumn = null;
 
 document.querySelectorAll("th").forEach(header => (header.id !== "num" && header.id !== "deleteCol") ? header.onclick = () => LeaderBoardTableEntrySort(header) : null);
+//The arrow and the underline come from CSS, which reads the header's aria-sort attribute
 function LeaderBoardTableEntrySort(header){
 
-    for (const arrow of document.querySelectorAll(".sort-arrow")){
-        arrow.remove();
+    for (const th of document.querySelectorAll("th")){
+        th.removeAttribute("aria-sort");
     }
-
-   for (const th of document.querySelectorAll("th")){
-    th.style.textDecoration = "none";
-   }
-    header.style.textDecoration = "underline dotted";
     if (lastSortedColumn !== header.id) {
         sortClickCount = 0;
         lastSortedColumn = header.id;
     }
     sortClickCount++;
-    const ascending = sortClickCount % 2 === 1;
-    const arrow = document.createElement("div");
-    arrow.classList.add("sort-arrow");
-    arrow.textContent = ascending ? "▲" : "▼";
-    header.appendChild(arrow);
+    //the first click on a column sorts it from the highest value down
+    const descending = sortClickCount % 2 === 1;
+    header.setAttribute("aria-sort", descending ? "descending" : "ascending");
 
-    sortLeaderboardRows(header.id, ascending ? "ASC" : "DESC");
+    sortLeaderboardRows(header.id, descending ? "DESC" : "ASC");
 }
 
 function sortLeaderboardRows(columnId, type) {
