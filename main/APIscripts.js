@@ -110,10 +110,12 @@ async function LoadLeaderboard(){
     }
 }
 
-//Only changes the header's text, so the sorting arrow inside it stays
+//A header with a unit keeps its name on one line and only breaks before the unit, so it takes at most two lines.
+//Headers without a unit are two words at most, so they can break normally
 function SetLeaderboardHeaders(mode){
     COMPARISON_STATS[mode].forEach((stat, i) => {
-        document.querySelector(`th#${LEADERBOARD_COLUMNS[i]}`).firstChild.nodeValue = stat.label.replace("Average", "Avg.") + (stat.unit ? ` (${stat.unit})` : "");
+        const text = stat.label.replace("Average", "Avg.") + (stat.unit ? ` (${stat.unit})` : "");
+        document.querySelector(`th#${LEADERBOARD_COLUMNS[i]}`).textContent = text.includes(" (") ? text.replace(/ (?!\()/g, "\u00A0") : text;
     });
 }
 
