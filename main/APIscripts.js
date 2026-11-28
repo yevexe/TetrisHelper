@@ -51,7 +51,7 @@ LoadLeaderboard().then(loaded => {
 async function DeleteEntry(username) {
   try {
     const res = await fetch(
-      `/api/backendProxy?endpoint=leaderboard/${username.toLowerCase()}`,
+      `/api/leaderboard?endpoint=leaderboard/${username.toLowerCase()}`,
       { method: 'DELETE' }
     );
     //404 means someone else already deleted this player, so the table only needs to catch up
@@ -92,7 +92,7 @@ async function LoadLeaderboard(){
     const mode = document.querySelector(".ld-GameModeName.active-tab").textContent.toLowerCase();
     const type = SelectedLeaderboardButton().dataset.type;
     try {
-        const res = await fetch(`/api/backendProxy?endpoint=leaderboard`);
+        const res = await fetch(`/api/leaderboard?endpoint=leaderboard`);
         if(!res.ok) throw new Error(`Status code: ${res.status}`);
         const data = await res.json();
         //a slower response from an earlier click should not replace what the user just asked for
@@ -252,7 +252,7 @@ async function PostToLeaderboardDatabase(player, username){
         ultra:    player.ultra
     });
 
-    const postRes = await fetch('/api/backendProxy?endpoint=leaderboard', {
+    const postRes = await fetch('/api/leaderboard?endpoint=leaderboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body
@@ -260,7 +260,7 @@ async function PostToLeaderboardDatabase(player, username){
 
     // If user already exists, update their stats instead
     if (postRes && postRes.status === 400) {
-        await fetch(`/api/backendProxy?endpoint=leaderboard/${username.toLowerCase()}`, {
+        await fetch(`/api/leaderboard?endpoint=leaderboard/${username.toLowerCase()}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body
@@ -509,7 +509,7 @@ async function RefreshLeaderboard() {
         const ultra    = await ObtainGameInformation(username, 5);
 
         if (!sprint[0].error) {
-            await fetch(`/api/backendProxy?endpoint=leaderboard/${username.toLowerCase()}`, {
+            await fetch(`/api/leaderboard?endpoint=leaderboard/${username.toLowerCase()}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ sprint, cheese, survival, ultra })
@@ -523,7 +523,6 @@ async function RefreshLeaderboard() {
     refreshLink.textContent = 'Refresh';
     refreshLink.style.pointerEvents = 'auto';
 }
-
 
 
 

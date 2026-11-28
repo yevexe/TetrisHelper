@@ -2,7 +2,6 @@
   "name": "tetrishelper",
   "version": "0.6.6",
   "description": "A Web App that compares two Jstris users together.",
-  "main": "main/api/backendProxy.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
