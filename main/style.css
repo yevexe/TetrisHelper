@@ -258,7 +258,7 @@ a{
     transition: 0.1s;
     box-shadow: 0 0 8px 2px #d0bc73; /* subtle glow effect */
 }
-.buttonActivatedToggleOn {
+.active-type-button {
     box-shadow: 0 0 8px 2px #d0bc73; /* subtle glow effect */
 }
 
@@ -271,8 +271,8 @@ footer{
     margin: 1em;
 }
 
-/* SCORE GREEN HIGHLIGHT */
-.scoreGreenHigh{
+/* WINNING STAT HIGHLIGHT */
+.stat-winner{
     border: 1.125px solid #03f764;
     font-weight: bold;
     border-radius: 4px;
@@ -322,13 +322,13 @@ footer{
   text-decoration: underline dotted;
 }
 
-.ld-GameModeName.activeTableGMToggleOn, .cmp-GameModeName.activeTableGMToggleOn {
+.ld-GameModeName.active-tab, .cmp-GameModeName.active-tab {
   text-decoration: underline;
   font-weight: bold;
 }
 
 /* ---------- GAME SELECTION MENU END ---------- */
-.activeTableGMToggleOn {
+.active-tab {
     text-decoration: underline;
     font-weight: bold;
     cursor: pointer;

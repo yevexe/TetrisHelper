@@ -3,14 +3,14 @@ let players = { 1: null, 2: null };
 let lastLeaderboardNum = 0;
 let latestLeaderboardRequest = 0;
 //Same order as the stats in COMPARISON_STATS
-const LEADERBOARD_COLUMNS = ["TopTime", "WorstTime", "DaysPlayed", "GamesPlayed", "AvgTime"];
+const LEADERBOARD_COLUMNS = ["TopTime", "WorstTime", "PlayingFor", "GamesPlayed", "AvgTime"];
 const MODE_BUTTON_LABELS = {
     sprint:   { "40L/10L": "40L", "20L/18L": "20L", "100L": "100L", "1000L": "1000L" },
     cheese:   { "40L/10L": "10L", "20L/18L": "18L", "100L": "100L" },
     survival: { "40L/10L": "SURVIVAL" },
     ultra:    { "40L/10L": "ULTRA" }
 };
-const DAYS_AND_GAMES = [{ label: "Days Played", key: "days", higherIsBetter: true }, { label: "Games Played", key: "games", higherIsBetter: true }];
+const DAYS_AND_GAMES = [{ label: "Playing For (days)", key: "days", higherIsBetter: true }, { label: "Games Played", key: "games", higherIsBetter: true }];
 //Sprint and Cheese are timed races, so the lowest time is best (min is the top time)
 const RACE_STATS = [
     { label: "Top Time", key: "min", unit: "s" },
@@ -40,7 +40,7 @@ console.log("Connecting to main server.....");
 
 //CONNECTING TO THE SERVER
 LoadLeaderboard().then(loaded => {
-    if(!loaded && confirm("Connection to the server failed. Please try again later. \n\nWould you like to refresh the page?\n\n (If you choose not you, you will lose leaderboard functionality)")){
+    if(!loaded && confirm("Could not connect to the leaderboard server.\n\nWould you like to reload the page?\n\n(If you don't, the leaderboard won't be available.)")){
         window.location.reload();
     }
 });
@@ -49,28 +49,36 @@ LoadLeaderboard().then(loaded => {
   document.querySelectorAll(".submitButton").forEach(submitButton => submitButton.onclick = (event) => (event.preventDefault(), SubmitButtonClick(submitButton)));
 
 async function DeleteEntry(username) {
-  const res = await fetch(
-    `/api/backendProxy?endpoint=leaderboard/${username.toLowerCase()}`,
-    { method: 'DELETE' }
-  );
-
-  if (res.status === 200) {
-    console.log("Deleted successfully");
-    window.location.reload();
-  } else {
-    console.error(`Failed: ${res.status}`);
+  try {
+    const res = await fetch(
+      `/api/backendProxy?endpoint=leaderboard/${username.toLowerCase()}`,
+      { method: 'DELETE' }
+    );
+    //404 means someone else already deleted this player, so the table only needs to catch up
+    if (res.status !== 200 && res.status !== 404) throw new Error(`Status code: ${res.status}`);
+    console.log(res.status === 200 ? "Deleted successfully" : "Player was already deleted");
+  } catch (err) {
+    console.error("Failed to delete:", err);
+    alert("Couldn't delete this player. Please try again.");
+    return;
   }
+  await LoadLeaderboard();
 }
 
 function createDeleteBtn(username) {
     let td = document.createElement("td");
     let btn = document.createElement("button");
-    btn.innerHTML = "×";
+    btn.textContent = "×";
     btn.classList.add("delete-btn");
     btn.onclick = async function(e) {
         e.stopPropagation();
         if (confirm("Delete " + username + " from the leaderboard?")) {
-            await DeleteEntry(username);
+            btn.disabled = true;
+            try {
+                await DeleteEntry(username);
+            } finally {
+                btn.disabled = false;
+            }
         }
     };
     td.appendChild(btn);
@@ -81,8 +89,8 @@ function createDeleteBtn(username) {
 //Always shows what the highlighted tab and button say, whichever one of them was just clicked
 async function LoadLeaderboard(){
     const requestId = ++latestLeaderboardRequest;
-    const mode = document.querySelector(".ld-GameModeName.activeTableGMToggleOn").textContent.toLowerCase();
-    const type = SelectedLeaderboardButton().id;
+    const mode = document.querySelector(".ld-GameModeName.active-tab").textContent.toLowerCase();
+    const type = SelectedLeaderboardButton().dataset.type;
     try {
         const res = await fetch(`/api/backendProxy?endpoint=leaderboard`);
         if(!res.ok) throw new Error(`Status code: ${res.status}`);
@@ -115,7 +123,7 @@ function FindGame(games, mode, type){
 
 //The old rows are only replaced here once the new ones are ready, emptying the table any earlier makes the page jump up
 function UpdateLeaderboardWithDatabaseInformation(data, mode, type){
-    document.getElementById("daBody").innerHTML = "";
+    document.getElementById("leaderboardBody").textContent = "";
     SetLeaderboardHeaders(mode);
     lastLeaderboardNum = 0;
 
@@ -123,7 +131,7 @@ function UpdateLeaderboardWithDatabaseInformation(data, mode, type){
         lastLeaderboardNum++;
         const name = player.sprint.find(game => game.Type === "40L/10L")?.name || player.username.trim();
         const game = FindGame(player[mode], mode, type);
-        document.getElementById("daBody").appendChild(CreateLeaderboardRow(lastLeaderboardNum, name, game, mode));
+        document.getElementById("leaderboardBody").appendChild(CreateLeaderboardRow(lastLeaderboardNum, name, game, mode));
     }
 }
 
@@ -132,23 +140,21 @@ function CreateLeaderboardRow(num, playerName, game, mode){
     newEntry.classList.add("leaderboard-entry");
 
     let number = document.createElement("td");
-    number.innerHTML = num;
-    number.id = "num";
+    number.textContent = num;
+    number.dataset.column = "num";
     newEntry.appendChild(number);
 
     let name = document.createElement("td");
-    name.innerHTML = playerName;
-    name.id = "name";
+    name.textContent = playerName;
+    name.dataset.column = "name";
     newEntry.appendChild(name);
 
     COMPARISON_STATS[mode].forEach((stat, i) => {
         const value = game?.[stat.key];
-        if(value !== undefined && value !== 0){
-            let cell = document.createElement("td");
-            cell.innerHTML = `${stat.round ? Math.round(value) : value}`;
-            cell.id = LEADERBOARD_COLUMNS[i];
-            newEntry.appendChild(cell);
-        }
+        let cell = document.createElement("td");
+        cell.textContent = value ? `${stat.round ? Math.round(value) : value}` : "—";
+        cell.dataset.column = LEADERBOARD_COLUMNS[i];
+        newEntry.appendChild(cell);
     });
     newEntry.appendChild(createDeleteBtn(playerName));
     return newEntry;
@@ -169,7 +175,7 @@ async function SubmitButtonClick(submitButton){
     console.log(username);
 
     if(username === ""){
-        alert("You Wrote nothing in the Input!");
+        alert("Empty Input! Please enter a username.");
         return;
     }
 
@@ -179,7 +185,7 @@ async function SubmitButtonClick(submitButton){
     //What game you want 1 = sprint, 3 = cheese, 4 = survival, 5 = ultra, 7 = 20TSD, 8 = PC Mode
     const sprint = await ObtainGameInformation(username, 1);
     if(!sprint[0] || sprint[0].error){
-        alert("Your input returned nothing! \n\nThis search should NOT be case sensitive, but maybe try retyping it with Case in mind!");
+        alert("Couldn't find a player with that username. Please check the spelling.");
         return;
     }
     const cheese = await ObtainGameInformation(username, 3);
@@ -190,7 +196,7 @@ async function SubmitButtonClick(submitButton){
     players[slot] = player;
     RenderComparison();
 
-    if(Array.from(document.querySelectorAll("#daBody #name")).some(name => name.innerHTML === player.name)){
+    if(Array.from(document.querySelectorAll('#leaderboardBody [data-column="name"]')).some(name => name.textContent === player.name)){
         alert("This user has already been added to the leaderboard, please check the leaderboard for more information.");
     }
     await PostToLeaderboardDatabase(player, username);
@@ -201,9 +207,9 @@ async function SubmitButtonClick(submitButton){
 document.querySelectorAll(".ld-GameModeName").forEach(modeTab => modeTab.onclick = () => GameModeClick(modeTab))
 
 function GameModeClick(modeTab){
-    document.querySelectorAll(".ld-GameModeName").forEach(btn => btn.classList.remove("activeTableGMToggleOn"));
-    modeTab.classList.add("activeTableGMToggleOn");
-    SetModeButtons(document.querySelector(".buttonGroupContainer.leaderboard"), modeTab.innerHTML.toLowerCase());
+    document.querySelectorAll(".ld-GameModeName").forEach(btn => btn.classList.remove("active-tab"));
+    modeTab.classList.add("active-tab");
+    SetModeButtons(document.querySelector(".buttonGroupContainer.leaderboard"), modeTab.textContent.toLowerCase());
     LoadLeaderboard();
 }
 
@@ -211,15 +217,15 @@ function GameModeClick(modeTab){
 function SetModeButtons(buttonGroup, mode){
     const labels = MODE_BUTTON_LABELS[mode];
     for(const button of buttonGroup.querySelectorAll("button")) {
-        if(labels[button.id]) button.innerHTML = labels[button.id];
-        button.style.opacity = labels[button.id] ? "1" : "0";
-        button.style.pointerEvents = labels[button.id] ? "auto" : "none";
+        if(labels[button.dataset.type]) button.textContent = labels[button.dataset.type];
+        button.style.opacity = labels[button.dataset.type] ? "1" : "0";
+        button.style.pointerEvents = labels[button.dataset.type] ? "auto" : "none";
     }
 
-    const selected = buttonGroup.querySelector(".buttonActivatedToggleOn");
-    if(!labels[selected.id]){
-        selected.classList.remove("buttonActivatedToggleOn");
-        buttonGroup.querySelector(`[id="40L/10L"]`).classList.add("buttonActivatedToggleOn");
+    const selected = buttonGroup.querySelector(".active-type-button");
+    if(!labels[selected.dataset.type]){
+        selected.classList.remove("active-type-button");
+        buttonGroup.querySelector(`[data-type="40L/10L"]`).classList.add("active-type-button");
     }
 }
 
@@ -229,12 +235,12 @@ let buttons = document.querySelector(".buttonGroupContainer.leaderboard");
         }
 
 function SelectedLeaderboardButton(){
-    return document.querySelector(".buttonGroupContainer.leaderboard .buttonActivatedToggleOn");
+    return document.querySelector(".buttonGroupContainer.leaderboard .active-type-button");
 }
 
 function GameTypeClick(typeButton, allButtons){
-    allButtons.forEach(btn => btn.classList.remove("buttonActivatedToggleOn"));
-    typeButton.classList.add("buttonActivatedToggleOn");
+    allButtons.forEach(btn => btn.classList.remove("active-type-button"));
+    typeButton.classList.add("active-type-button");
     LoadLeaderboard();
 }
 async function PostToLeaderboardDatabase(player, username){
@@ -264,13 +270,13 @@ async function PostToLeaderboardDatabase(player, username){
 //functions for the comparison window
 //Each player's column has its own tabs and buttons, clicking on either side updates both
 document.querySelectorAll(".cmp-GameModeName").forEach(modeTab => modeTab.onclick = () => {
-    document.querySelectorAll(".cmp-GameModeName").forEach(tab => tab.classList.toggle("activeTableGMToggleOn", tab.textContent === modeTab.textContent));
+    document.querySelectorAll(".cmp-GameModeName").forEach(tab => tab.classList.toggle("active-tab", tab.textContent === modeTab.textContent));
     document.querySelectorAll(".buttonGroupContainer.comparison").forEach(buttonGroup => SetModeButtons(buttonGroup, modeTab.textContent.toLowerCase()));
     RenderComparison();
 });
 
 document.querySelectorAll(".buttonGroupContainer.comparison button").forEach((typeButton, _, allButtons) => typeButton.onclick = () => {
-    allButtons.forEach(button => button.classList.toggle("buttonActivatedToggleOn", button.id === typeButton.id));
+    allButtons.forEach(button => button.classList.toggle("active-type-button", button.dataset.type === typeButton.dataset.type));
     RenderComparison();
 });
 
@@ -279,15 +285,15 @@ function HasPlayed(game){
 }
 
 function RenderComparison(){
-    const mode = document.querySelector(".cmp-GameModeName.activeTableGMToggleOn").textContent.toLowerCase();
-    const type = document.querySelector(".buttonGroupContainer.comparison .buttonActivatedToggleOn").id;
+    const mode = document.querySelector(".cmp-GameModeName.active-tab").textContent.toLowerCase();
+    const type = document.querySelector(".buttonGroupContainer.comparison .active-type-button").dataset.type;
     const games = { 1: players[1] && FindGame(players[1][mode], mode, type), 2: players[2] && FindGame(players[2][mode], mode, type) };
 
     document.querySelectorAll(".comparisonResults").forEach(results => results.hidden = !players[1] && !players[2]);
 
     for(const [slot, otherSlot] of [[1, 2], [2, 1]]){
         const side = document.getElementById("playerStats" + slot);
-        side.innerHTML = "";
+        side.textContent = "";
         if(!players[slot]) continue;
 
         const played = HasPlayed(games[slot]);
@@ -312,7 +318,7 @@ function RenderComparison(){
                 //whoever played a mode the other player never touched wins every stat in it
                 const theirs = HasPlayed(games[otherSlot]) ? games[otherSlot][stat.key] : null;
                 const wins = players[otherSlot] && (theirs === null || (stat.higherIsBetter ? mine > theirs : mine < theirs));
-                value.classList.toggle("scoreGreenHigh", !!wins);
+                value.classList.toggle("stat-winner", !!wins);
             }
             row.appendChild(value);
             side.appendChild(row);
@@ -437,71 +443,52 @@ async function ObtainGameInformation(username, game){
         
 }
 
-let HowManyTimesClicked = 0;
-let LastModeClicked = null;
+let sortClickCount = 0;
+let lastSortedColumn = null;
 
 document.querySelectorAll("th").forEach(header => (header.id !== "num" && header.id !== "deleteCol") ? header.onclick = () => LeaderBoardTableEntrySort(header) : null);
 function LeaderBoardTableEntrySort(header){
 
-    for (const ASC of document.querySelectorAll("#ASC")){
-        ASC.remove();
-    }
-    for (const DSC of document.querySelectorAll("#DSC")){
-        DSC.remove();
+    for (const arrow of document.querySelectorAll(".sort-arrow")){
+        arrow.remove();
     }
 
-   for (const b of document.querySelectorAll("th")){
-    b.style.textDecoration = "none";
+   for (const th of document.querySelectorAll("th")){
+    th.style.textDecoration = "none";
    }
     header.style.textDecoration = "underline dotted";
-    if (LastModeClicked !== header.id) {
-        HowManyTimesClicked = 0;
-        LastModeClicked = header.id;
+    if (lastSortedColumn !== header.id) {
+        sortClickCount = 0;
+        lastSortedColumn = header.id;
     }
-    HowManyTimesClicked++;
-    if(HowManyTimesClicked % 2 === 1){
-        let ASC = document.createElement("div");
-        ASC.id = "ASC";
-        ASC.innerHTML = "▲";
-        header.appendChild(ASC);
+    sortClickCount++;
+    const ascending = sortClickCount % 2 === 1;
+    const arrow = document.createElement("div");
+    arrow.classList.add("sort-arrow");
+    arrow.textContent = ascending ? "▲" : "▼";
+    header.appendChild(arrow);
 
-        ActuallySort(header.id,"ASC");
-    }
-    else{
-        let DSC = document.createElement("div");
-        DSC.innerHTML = "▼";
-        DSC.id = "DSC";
-        header.appendChild(DSC);
-
-        ActuallySort(header.id,"DESC");
-    }
+    sortLeaderboardRows(header.id, ascending ? "ASC" : "DESC");
 }
 
-function ActuallySort(Name, type) {
+function sortLeaderboardRows(columnId, type) {
     let rows = Array.from(document.querySelectorAll(".leaderboard-entry"));
+    const direction = type === "ASC" ? 1 : -1;
 
-    switch (type) {
-        case "ASC":
-            rows.sort((a, b) => {
-                let textA = a.querySelector("#" + Name)?.innerHTML.trim() || "";
-                let textB = b.querySelector("#" + Name)?.innerHTML.trim() || "";
-                return textA.localeCompare(textB, undefined, { numeric: true });
-            });
-            break;
+    rows.sort((a, b) => {
+        let textA = a.querySelector(`[data-column="${columnId}"]`)?.textContent.trim() || "";
+        let textB = b.querySelector(`[data-column="${columnId}"]`)?.textContent.trim() || "";
+        //rows without data ("—") always go to the bottom, whichever way the column is sorted
+        if (textA === "—") return textB === "—" ? 0 : 1;
+        if (textB === "—") return -1;
+        if (columnId === "name") return direction * textA.localeCompare(textB, undefined, { numeric: true });
+        return direction * (parseFloat(textA) - parseFloat(textB));
+    });
 
-        case "DESC":
-            rows.sort((a, b) => {
-                let textA = a.querySelector("#" + Name)?.innerHTML.trim() || "";
-                let textB = b.querySelector("#" + Name)?.innerHTML.trim() || "";
-                return textB.localeCompare(textA, undefined, { numeric: true });
-            });
-            break;
-    }
-
-    let parent = document.getElementById("daBody");
-    parent.innerHTML = "";
+    let parent = document.getElementById("leaderboardBody");
+    parent.textContent = "";
     rows.forEach((row, i) => {
-        row.firstElementChild.innerHTML = i + 1;
+        row.firstElementChild.textContent = i + 1;
         parent.appendChild(row);
     });
 }
@@ -511,9 +498,9 @@ async function RefreshLeaderboard() {
     refreshLink.textContent = 'Refreshing...';
     refreshLink.style.pointerEvents = 'none';
 
-    const allUsernames = Array.from(document.querySelectorAll('#name'))
-        .map(el => el.innerHTML.trim())
-        .filter(name => name !== 'Name' && name !== '');
+    const allUsernames = Array.from(document.querySelectorAll('#leaderboardBody [data-column="name"]'))
+        .map(el => el.textContent.trim())
+        .filter(name => name !== '');
 
     for (const username of allUsernames) {
         const sprint   = await ObtainGameInformation(username, 1);

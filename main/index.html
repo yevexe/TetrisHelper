@@ -1,15 +1,18 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
     <head>
-        <title>TetrisHelper (v1.0.0) </title>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>TetrisHelper (v1.0.0)</title>
         <link rel="stylesheet" href="style.css">
         <link rel="icon" type="image/x-icon" href="favicon.ico">
+        <script src="APIscripts.js" defer></script>
     </head>
 
     <body>
         <div class="body-container">
             <header>
-                 <h1><img src="images/ezgif.com-loop-count.gif" alt="TetrisHelper logo">(v1.0.0)</h1>
+                 <h1><img src="images/logo.gif" alt="TetrisHelper logo">(v1.0.0)</h1>
             </header>
 
             <p class="author-list">
@@ -32,25 +35,25 @@
                 <div class="comparisonColumns">
                     <div class="comparisonColumn">
                         <div class="EnterUsername-Form">
-                            <b><h3>Player 1</h3></b>
+                            <h3>Player 1</h3>
                             <input type="text" name="username" id="username" class="user" placeholder="Enter Username">
                             <input class="submitButton" id="submitButton" type="submit" value="SUBMIT">
                         </div>
 
                         <div class="comparisonResults" hidden>
                             <div class="leaderboard-header-with-buttons">
-                                <div class="lg-GameModeList">
-                                    <span class="cmp-GameModeName activeTableGMToggleOn">Sprint</span>
+                                <div>
+                                    <span class="cmp-GameModeName active-tab">Sprint</span>
                                     <span class="cmp-GameModeName">Cheese</span>
                                     <span class="cmp-GameModeName">Survival</span>
                                     <span class="cmp-GameModeName">Ultra</span>
                                 </div>
                                 <hr>
                                 <div class="buttonGroupContainer comparison">
-                                    <button id="40L/10L" class="buttonActivatedToggleOn">40L</button>
-                                    <button id="20L/18L" class="">20L</button>
-                                    <button id="100L" class="">100L</button>
-                                    <button id="1000L" class="">1000L</button>
+                                    <button data-type="40L/10L" class="active-type-button">40L</button>
+                                    <button data-type="20L/18L" class="">20L</button>
+                                    <button data-type="100L" class="">100L</button>
+                                    <button data-type="1000L" class="">1000L</button>
                                 </div>
                             </div>
                             <div id="playerStats1"></div>
@@ -59,25 +62,25 @@
 
                     <div class="comparisonColumn">
                         <div class="EnterUsername-Form">
-                            <b><h3>Player 2</h3></b>
+                            <h3>Player 2</h3>
                             <input type="text" name="username" id="username1" class="user" placeholder="Enter Username">
                             <input class="submitButton" id="submitButton1" type="submit" value="SUBMIT">
                         </div>
 
                         <div class="comparisonResults" hidden>
                             <div class="leaderboard-header-with-buttons">
-                                <div class="lg-GameModeList">
-                                    <span class="cmp-GameModeName activeTableGMToggleOn">Sprint</span>
+                                <div>
+                                    <span class="cmp-GameModeName active-tab">Sprint</span>
                                     <span class="cmp-GameModeName">Cheese</span>
                                     <span class="cmp-GameModeName">Survival</span>
                                     <span class="cmp-GameModeName">Ultra</span>
                                 </div>
                                 <hr>
                                 <div class="buttonGroupContainer comparison">
-                                    <button id="40L/10L" class="buttonActivatedToggleOn">40L</button>
-                                    <button id="20L/18L" class="">20L</button>
-                                    <button id="100L" class="">100L</button>
-                                    <button id="1000L" class="">1000L</button>
+                                    <button data-type="40L/10L" class="active-type-button">40L</button>
+                                    <button data-type="20L/18L" class="">20L</button>
+                                    <button data-type="100L" class="">100L</button>
+                                    <button data-type="1000L" class="">1000L</button>
                                 </div>
                             </div>
                             <div id="playerStats2"></div>
@@ -87,27 +90,27 @@
             </div>
 
             <h2>Leaderboard</h2>
-            <p>This leaderboard displays all of the users that were inputted into the website.</p>
+            <p>This leaderboard shows every player that has been searched on this site.</p>
             <div class="leaderboard-Container">
                 <div class="leaderboard-top-row">
                     <h4>Top Players</h4>
-                    <a id="refreshLink" href="#" onclick="event.preventDefault(); RefreshLeaderboard()">refresh</a>
+                    <a id="refreshLink" href="#" onclick="event.preventDefault(); RefreshLeaderboard()">Refresh</a>
                 </div>
 
                 <!-- ----------- GAMEMODE SELECTION START ------------->
                 <div class="leaderboard-header-with-buttons"> 
-                    <div class="lg-GameModeList">
-                        <span class="ld-GameModeName activeTableGMToggleOn">Sprint</span>
+                    <div>
+                        <span class="ld-GameModeName active-tab">Sprint</span>
                         <span class="ld-GameModeName">Cheese</span>
                         <span class="ld-GameModeName">Survival</span>
                         <span class="ld-GameModeName">Ultra</span>
                     </div>
                     <hr>
                     <div class="buttonGroupContainer leaderboard"> <!-- BUTTONS START -->
-                        <button id="40L/10L" class="buttonActivatedToggleOn">40L</button>
-                        <button id="20L/18L" class="">20L</button>
-                        <button id="100L" class="">100L</button>
-                        <button id="1000L" class="">1000L</button>
+                        <button data-type="40L/10L" class="active-type-button">40L</button>
+                        <button data-type="20L/18L" class="">20L</button>
+                        <button data-type="100L" class="">100L</button>
+                        <button data-type="1000L" class="">1000L</button>
                     </div> <!-- BUTTONS END -->
                 </div> <!-- ----------- GAMEMODE SELECTION END ------------->
                 
@@ -120,14 +123,14 @@
                             <th id="name">Name</th>
                             <th id="TopTime">Top Time (s)</th>
                             <th id="WorstTime">Worst Time (s)</th>
-                            <th id="DaysPlayed">Days Played</th>
+                            <th id="PlayingFor">Playing For (days)</th>
                             <th id="GamesPlayed">Games Played</th>
                             <th id="AvgTime">Avg. Time (s)</th>
                             <th id="deleteCol"></th>
                         </tr>
                     </thead> <!-- HEADER END -->
 
-                    <tbody id="daBody"> <!-- BODY START -->
+                    <tbody id="leaderboardBody"> <!-- BODY START -->
 
 
 
@@ -153,7 +156,4 @@
 
 
     </body>
-
-    <script src="APIscripts.js" defer></script>
-
 </html>
