@@ -196,8 +196,6 @@ a{
     padding: 0;
     box-sizing: border-box;
     margin: auto;
-    /* body is a flex container, and without this the page grows to the table's width and overflows a phone screen */
-    min-width: 0;
 }
 
 /* ----------------- PLAYER FORMS STYLING ------------------------------------ */
@@ -293,15 +291,8 @@ footer{
     border: 1px solid rgb(211, 214, 216);
     border-radius: 4px;
     padding: 1em;
-    /* The padding and border count inside the 100% width, so the box doesn't stick out past the page */
-    box-sizing: border-box;
     font-family: Verdana, sans-serif;
     color: rgb(211, 214, 216);
-}
-
-/* Headers don't break inside their names, so on a phone the table can be wider than the screen and scrolls sideways here */
-.leaderboard-Container {
-    overflow-x: auto;
 }
 
 .leaderboard-header-with-buttons .buttonGroupContainer button {
