@@ -154,15 +154,16 @@ function ShowUpdatedAgo(hasRows = true){
         label.textContent = "";
         return;
     }
-    if(oldestUpdate === null){
-        label.textContent = "Not updated yet";
-        return;
-    }
+    label.textContent = `(${UpdatedAgoText()})`;
+}
+
+function UpdatedAgoText(){
+    if(oldestUpdate === null) return "Not updated yet";
     const minutes = Math.max(0, Math.floor((Date.now() / 1000 - oldestUpdate) / 60));
-    if(minutes < 1) label.textContent = "Updated just now";
-    else if(minutes < 60) label.textContent = `Updated ${minutes} min ago`;
-    else if(minutes < 24 * 60) label.textContent = `Updated ${Math.floor(minutes / 60)} h ago`;
-    else label.textContent = `Updated ${Math.floor(minutes / (24 * 60))} d ago`;
+    if(minutes < 1) return "Updated just now";
+    if(minutes < 60) return `Updated ${minutes} min ago`;
+    if(minutes < 24 * 60) return `Updated ${Math.floor(minutes / 60)} h ago`;
+    return `Updated ${Math.floor(minutes / (24 * 60))} d ago`;
 }
 setInterval(() => ShowUpdatedAgo(document.querySelectorAll(".leaderboard-entry").length > 0), 60 * 1000);
 

@@ -458,7 +458,7 @@ footer{
 
 /* How old the oldest data in the table is */
 .updated-ago {
-    font-size: 0.8rem;
+    font-size: 0.7rem;
     color: rgb(150, 154, 158);
 }
 
