@@ -92,7 +92,8 @@ async function fetchFromJstris(name) {
         `https://jstris.jezevec10.com/api/u/${encodeURIComponent(name)}/records/${game}?mode=${number}`,
         { signal: AbortSignal.timeout(JSTRIS_TIMEOUT_MS) }
       );
-      if (res.status === 404) return null;
+      // Jstris answers 400 {"error":"Bad request"} for a name it doesn't know
+      if (res.status === 400 || res.status === 404) return null;
       if (!res.ok) throw new Error(`Jstris answered ${res.status}`);
       const data = await res.json();
       return data.error ? null : { mode, type, data };
