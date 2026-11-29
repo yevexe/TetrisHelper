@@ -375,9 +375,10 @@ footer{
 .leaderboard-table thead th {
     font-weight: bold;
 }
+/* Hovering draws a dotted line like the mode tabs, the sorted column's solid line below wins over it */
 .leaderboard-table thead th:hover {
     cursor: pointer;
-    text-decoration: underline;
+    text-decoration: underline dotted;
 }
 
 /* The sorted column is underlined */
@@ -502,7 +503,7 @@ footer{
 
 /* The border's color says what kind of message it is, using colors the site already has */
 .toast-error {
-    border-color: #ff5555;
+    border-color: #c86464;
 }
 
 .toast-warning {
@@ -510,7 +511,7 @@ footer{
 }
 
 .toast-success {
-    border-color: #03f764;
+    border-color: #5aa877;
 }
 
 .toast ul {
