@@ -508,7 +508,7 @@ footer{
 
 /* The border's color says what kind of message it is, using colors the site already has */
 .toast-error {
-    border-color: #c86464;
+    border-color: #ff5555;
 }
 
 .toast-warning {
@@ -516,7 +516,7 @@ footer{
 }
 
 .toast-success {
-    border-color: #5aa877;
+    border-color: #03f764;
 }
 
 .toast ul {
