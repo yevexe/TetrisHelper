@@ -55,6 +55,11 @@ async function DeleteEntry(username) {
       `/api/leaderboard?username=${encodeURIComponent(username)}`,
       { method: 'DELETE' }
     );
+    //429 means this address deleted too many players this hour, the server says when to try again
+    if (res.status === 429) {
+      alert((await res.json()).error);
+      return;
+    }
     //404 means someone else already deleted this player, so the table only needs to catch up
     if (res.status !== 200 && res.status !== 404) throw new Error(`Status code: ${res.status}`);
     console.log(res.status === 200 ? "Deleted successfully" : "Player was already deleted");
@@ -373,7 +378,6 @@ async function RefreshLeaderboard() {
         refreshLink.style.pointerEvents = 'auto';
     }
 }
-
 
 
 

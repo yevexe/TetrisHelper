@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createClient } from '@libsql/client';
 
 const client = createClient({
@@ -26,6 +27,13 @@ const FRESH_SECONDS = 60;
 const JSTRIS_TIMEOUT_MS = 8000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// How many times one IP address may do each action per hour. Cache hits and reading the leaderboard are not counted:
+// "add" is a player who isn't saved yet (new name or typo), "refresh" is a saved player whose data is stale
+const HOURLY_LIMITS = { add: 10, refresh: 60, delete: 5 };
+const LIMIT_WINDOW_SECONDS = 60 * 60;
+// A counter older than this isn't needed by any limit, so it is deleted
+const LIMIT_RETENTION_SECONDS = 24 * 60 * 60;
+
 // Returns the username in lowercase, or null if it can't be a Jstris username
 function normalizeUsername(raw) {
   const username = String(raw ?? '').trim().toLowerCase();
@@ -43,6 +51,36 @@ function daysAgoToDate(days) {
 
 function daysSince(date) {
   return date ? Math.floor((Date.now() - Date.parse(date)) / DAY_MS) : null;
+}
+
+// Only a salted hash of the visitor's address is stored. The salt lives in Vercel's environment variables,
+// not in the database, so a leaked database can't be turned back into addresses by hashing every possible IP
+function hashIp(req) {
+  const salt = process.env.IP_HASH_SALT;
+  if (!salt) throw new Error('IP_HASH_SALT is not set');
+  // Vercel sets these headers itself, with the visitor's address first
+  const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return createHash('sha256').update(salt + ip).digest('hex');
+}
+
+// Counts one action for this address and says whether it is still within the hourly limit. A single upsert
+// creates, resets or increases the counter, so two requests at the same moment can't both read the old count
+async function useLimit(ipHash, action) {
+  const now = nowSeconds();
+  const [, result] = await client.batch([
+    { sql: 'DELETE FROM rate_limits WHERE window_start < ?', args: [now - LIMIT_RETENTION_SECONDS] },
+    {
+      sql:  `INSERT INTO rate_limits (ip_hash, action, window_start, count) VALUES (?, ?, ?, 1)
+             ON CONFLICT (ip_hash, action) DO UPDATE SET
+               count        = CASE WHEN excluded.window_start - window_start >= ? THEN 1 ELSE count + 1 END,
+               window_start = CASE WHEN excluded.window_start - window_start >= ? THEN excluded.window_start ELSE window_start END
+             RETURNING count, window_start`,
+      args: [ipHash, action, now, LIMIT_WINDOW_SECONDS, LIMIT_WINDOW_SECONDS],
+    },
+  ], 'write');
+  const { count, window_start } = result.rows[0];
+  const minutes = Math.max(1, Math.ceil((window_start + LIMIT_WINDOW_SECONDS - now) / 60));
+  return { allowed: count <= HOURLY_LIMITS[action], tryAgain: `please try again in ${minutes} minute${minutes === 1 ? '' : 's'}` };
 }
 
 // Asks Jstris for every variant of every mode at once (9 requests).
@@ -171,6 +209,13 @@ async function addPlayer(req, res) {
     return res.json(playerResponse(username, saved, saved.updatedAt));
   }
 
+  // Everything below asks Jstris, so it counts towards this address's hourly limit first
+  const limit = await useLimit(hashIp(req), saved ? 'refresh' : 'add');
+  if (!limit.allowed) {
+    if (!saved) return res.status(429).json({ error: `Too many requests, ${limit.tryAgain}` });
+    return res.json(playerResponse(username, saved, saved.updatedAt, `Showing saved data for ${saved.displayName}: too many refreshes, ${limit.tryAgain}`));
+  }
+
   let fresh;
   try {
     // Jstris is asked with the spelling it uses itself, so the display name keeps its capital letters
@@ -198,6 +243,9 @@ async function addPlayer(req, res) {
 async function deletePlayer(req, res) {
   const username = normalizeUsername(req.query.username);
   if (!username) return res.status(400).json({ error: 'Invalid username' });
+
+  const limit = await useLimit(hashIp(req), 'delete');
+  if (!limit.allowed) return res.status(429).json({ error: `Too many deletions, ${limit.tryAgain}` });
 
   const [, deleted] = await client.batch([
     { sql: 'DELETE FROM records WHERE username = ?', args: [username] },
