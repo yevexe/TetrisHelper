@@ -436,13 +436,18 @@ footer{
     gap: 0.75rem;
 }
 
-/* Refresh is a real button (so it can be disabled), drawn like the site's links */
+/* Refresh is a real button (so it can be disabled), drawn as plain text */
 .link-button {
     all: unset;
     font-size: 0.8rem;
-    text-decoration: underline;
+    text-decoration: none;
     cursor: pointer;
     color: rgb(212, 215, 217);
+}
+
+/* Like the mode tabs and column headers: a dotted line only while the mouse is over it */
+.link-button:hover:not(:disabled) {
+    text-decoration: underline dotted;
 }
 
 .link-button:focus-visible {
