@@ -435,8 +435,113 @@ footer{
     gap: 0.75rem;
 }
 
-.leaderboard-top-row a {
+/* Refresh is a real button (so it can be disabled), drawn like the site's links */
+.link-button {
+    all: unset;
     font-size: 0.8rem;
+    text-decoration: underline;
+    cursor: pointer;
+    color: rgb(212, 215, 217);
+}
+
+.link-button:focus-visible {
+    outline: 1px solid wheat;
+    outline-offset: 2px;
+}
+
+.link-button:disabled {
+    cursor: default;
+    text-decoration: none;
+    color: rgb(150, 154, 158);
+}
+
+/* How old the oldest data in the table is */
+.updated-ago {
+    font-size: 0.8rem;
+    color: rgb(150, 154, 158);
+}
+
+.submitButton:disabled {
+    cursor: default;
+    opacity: 0.6;
+    box-shadow: none;
+}
+
+/* A one-cell row that tells why the table is empty */
+.leaderboard-table td.table-message {
+    text-align: center;
+    color: rgb(150, 154, 158);
+}
+
+/* ----------------- MESSAGES (TOASTS) ------------------------------------ */
+/* Stacked in the bottom right corner, styled like the site's boxes */
+.toasts {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 22rem;
+    max-width: calc(100vw - 2rem);
+}
+
+.toast {
+    position: relative;
+    padding: 0.75em 2.25em 0.75em 1em;
+    background-color: #10101d;
+    border: 1px solid rgb(211, 214, 216);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    font-family: Verdana, sans-serif;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: rgb(211, 214, 216);
+}
+
+/* The border's color says what kind of message it is, using colors the site already has */
+.toast-error {
+    border-color: #ff5555;
+}
+
+.toast-warning {
+    border-color: wheat;
+}
+
+.toast-success {
+    border-color: #03f764;
+}
+
+.toast ul {
+    margin-top: 0.4em;
+    padding-left: 1.2em;
+    list-style: disc;
+}
+
+.toast-close {
+    all: unset;
+    position: absolute;
+    top: 0.35em;
+    right: 0.6em;
+    cursor: pointer;
+    font-size: 1rem;
+    color: rgb(150, 154, 158);
+}
+
+.toast-close:hover, .toast-close:focus-visible {
+    color: rgb(211, 214, 216);
+}
+
+/* On phones the messages take the whole width at the bottom */
+@media (max-width: 500px) {
+    .toasts {
+        left: 0.5rem;
+        right: 0.5rem;
+        bottom: 0.5rem;
+        width: auto;
+        max-width: none;
+    }
 }
 
 /* HEADER: IMAGE CONTROL */

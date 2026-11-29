@@ -94,7 +94,8 @@
             <div class="leaderboard-Container">
                 <div class="leaderboard-top-row">
                     <h4>Top Players</h4>
-                    <a id="refreshLink" href="#" onclick="event.preventDefault(); RefreshLeaderboard()">Refresh</a>
+                    <button type="button" id="refreshButton" class="link-button">Refresh</button>
+                    <span id="updatedAgo" class="updated-ago"></span>
                 </div>
 
                 <!-- ----------- GAMEMODE SELECTION START ------------->
@@ -149,7 +150,9 @@
             <footer id="footer">
                 <p class="copyright-text">© 2025 IdeaForge</p>
             </footer>
-        
+
+            <!-- Messages for the user (search errors, refresh results) are added here by APIscripts.js -->
+            <div id="toasts" class="toasts" aria-live="polite"></div>
 
         </div>
 

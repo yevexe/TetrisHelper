@@ -1,6 +1,8 @@
 
 let players = { 1: null, 2: null };
 let latestLeaderboardRequest = 0;
+//When the oldest data in the table was fetched from Jstris (seconds), null if some player was never refreshed
+let oldestUpdate = null;
 //Same order as the stats in COMPARISON_STATS
 const LEADERBOARD_COLUMNS = ["TopTime", "WorstTime", "PlayingFor", "GamesPlayed", "AvgTime"];
 //The variants of each mode in button order, with the same labels the server and the database use
@@ -11,6 +13,9 @@ const MODE_TYPES = {
     ultra:    ["standard"]
 };
 const NOT_FOUND_MESSAGE = "Couldn't find a player with that username. Please check the spelling.";
+const SERVER_ERROR_MESSAGE = "Something went wrong on our side, please try again later.";
+//Success messages close by themselves, errors and warnings stay until the user closes them
+const SUCCESS_TOAST_MS = 5000;
 const DAYS_AND_GAMES = [{ label: "Playing For (days)", key: "days", higherIsBetter: true }, { label: "Games Played", key: "games", higherIsBetter: true }];
 //Sprint and Cheese are timed races, so the lowest time is best (min is the top time)
 const RACE_STATS = [
@@ -57,7 +62,7 @@ async function DeleteEntry(username) {
     );
     //429 means this address deleted too many players this hour, the server says when to try again
     if (res.status === 429) {
-      alert((await res.json()).error);
+      ShowToast("error", (await res.json()).error);
       return;
     }
     //404 means someone else already deleted this player, so the table only needs to catch up
@@ -65,7 +70,7 @@ async function DeleteEntry(username) {
     console.log(res.status === 200 ? "Deleted successfully" : "Player was already deleted");
   } catch (err) {
     console.error("Failed to delete:", err);
-    alert("Couldn't delete this player. Please try again.");
+    ShowToast("error", "Couldn't delete this player. Please try again.");
     return;
   }
   await LoadLeaderboard();
@@ -109,8 +114,15 @@ async function LoadLeaderboard(){
         return true;
     } catch(err) {
         console.error('Error loading leaderboard:', err);
-        //don't leave the old mode's numbers showing under the newly selected tab
-        if(requestId === latestLeaderboardRequest) UpdateLeaderboardWithDatabaseInformation([], mode);
+        //don't leave the old mode's numbers showing under the newly selected tab, say why the table is empty instead
+        if(requestId === latestLeaderboardRequest){
+            UpdateLeaderboardWithDatabaseInformation([], mode);
+            const message = document.createElement("td");
+            message.colSpan = document.querySelectorAll(".leaderboard-table thead th").length;
+            message.classList.add("table-message");
+            message.textContent = "Couldn't load the leaderboard. Please try again later.";
+            document.getElementById("leaderboardBody").appendChild(document.createElement("tr")).appendChild(message);
+        }
         return false;
     }
 }
@@ -128,7 +140,31 @@ function UpdateLeaderboardWithDatabaseInformation(rows, mode){
     body.textContent = "";
     SetLeaderboardHeaders(mode);
     rows.forEach((row, i) => body.appendChild(CreateLeaderboardRow(i + 1, row, mode)));
+
+    //the whole table is only as fresh as its oldest player
+    const updates = rows.map(row => row.updated_at);
+    oldestUpdate = updates.length && !updates.includes(null) ? Math.min(...updates) : null;
+    ShowUpdatedAgo(rows.length > 0);
 }
+
+//Only recalculates the text from the time it already has, it never asks the server for anything
+function ShowUpdatedAgo(hasRows = true){
+    const label = document.getElementById("updatedAgo");
+    if(!hasRows){
+        label.textContent = "";
+        return;
+    }
+    if(oldestUpdate === null){
+        label.textContent = "Not updated yet";
+        return;
+    }
+    const minutes = Math.max(0, Math.floor((Date.now() / 1000 - oldestUpdate) / 60));
+    if(minutes < 1) label.textContent = "Updated just now";
+    else if(minutes < 60) label.textContent = `Updated ${minutes} min ago`;
+    else if(minutes < 24 * 60) label.textContent = `Updated ${Math.floor(minutes / 60)} h ago`;
+    else label.textContent = `Updated ${Math.floor(minutes / (24 * 60))} d ago`;
+}
+setInterval(() => ShowUpdatedAgo(document.querySelectorAll(".leaderboard-entry").length > 0), 60 * 1000);
 
 function CreateLeaderboardRow(num, row, mode){
     let newEntry = document.createElement("tr");
@@ -163,6 +199,10 @@ function CreateLeaderboardRow(num, row, mode){
             RenderComparison();
         }
     });
+    //Enter searches like the SUBMIT button next to the field, and does nothing while that button is busy
+    document.getElementById(inputId).addEventListener('keydown', function(event) {
+        if (event.key === "Enter") document.getElementById(slot === 2 ? "submitButton1" : "submitButton").click();
+    });
 });
 
 async function SubmitButtonClick(submitButton){
@@ -170,22 +210,28 @@ async function SubmitButtonClick(submitButton){
     const username = document.getElementById(slot === 2 ? "username1" : "username").value.trim();
 
     if(username === ""){
-        alert("Empty Input! Please enter a username.");
+        ShowToast("error", "Empty Input! Please enter a username.");
         return;
     }
 
     players[slot] = null;
     RenderComparison();
 
-    const { player, error } = await RequestPlayer(username);
-    if(error){
-        alert(error);
-        return;
+    //only this player's button waits for the answer, the other player can still be searched
+    submitButton.disabled = true;
+    try {
+        const { player, error } = await RequestPlayer(username);
+        if(error){
+            ShowToast("error", error);
+            return;
+        }
+        if(player.warning) ShowToast("warning", player.warning);
+        players[slot] = player;
+        RenderComparison();
+        await LoadLeaderboard();
+    } finally {
+        submitButton.disabled = false;
     }
-    if(player.warning) alert(player.warning);
-    players[slot] = player;
-    RenderComparison();
-    await LoadLeaderboard();
 }
 
 //Asks the server to add or refresh a player, the server gets the stats from Jstris itself
@@ -198,12 +244,46 @@ async function RequestPlayer(username){
             body: JSON.stringify({ username })
         });
         const data = await res.json();
-        if(!res.ok) return { error: res.status === 404 ? NOT_FOUND_MESSAGE : data.error || "Something went wrong. Please try again." };
+        if(res.status === 404) return { error: NOT_FOUND_MESSAGE };
+        if(res.status === 500) return { error: SERVER_ERROR_MESSAGE };
+        if(!res.ok) return { error: data.error || SERVER_ERROR_MESSAGE };
         return { player: data };
     } catch(err) {
         console.error('Error requesting player:', err);
         return { error: "Couldn't reach the server. Please try again." };
     }
+}
+
+//Shows a message in the corner of the page instead of a blocking alert.
+//kind is "error", "warning" or "success", items become a bulleted list under the title
+function ShowToast(kind, title, items = []){
+    const toast = document.createElement("div");
+    toast.classList.add("toast", `toast-${kind}`);
+
+    const text = document.createElement("p");
+    text.textContent = title;
+    toast.appendChild(text);
+
+    if(items.length){
+        const list = document.createElement("ul");
+        for(const item of items){
+            const line = document.createElement("li");
+            line.textContent = item;
+            list.appendChild(line);
+        }
+        toast.appendChild(list);
+    }
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.classList.add("toast-close");
+    close.textContent = "×";
+    close.setAttribute("aria-label", "Close message");
+    close.onclick = () => toast.remove();
+    toast.appendChild(close);
+
+    document.getElementById("toasts").appendChild(toast);
+    if(kind === "success") setTimeout(() => toast.remove(), SUCCESS_TOAST_MS);
 }
 
 //functions for using the buttons on the leaderboard
@@ -355,27 +435,30 @@ function sortLeaderboardRows(columnId, type) {
     });
 }
 
+document.getElementById('refreshButton').onclick = RefreshLeaderboard;
+
 //Asks the server about every player in the table one by one, the server only goes to Jstris
 //for players whose data is older than a minute. Problems are collected into one message at the end
 async function RefreshLeaderboard() {
-    const refreshLink = document.getElementById('refreshLink');
-    refreshLink.textContent = 'Refreshing...';
-    refreshLink.style.pointerEvents = 'none';
+    const refreshButton = document.getElementById('refreshButton');
+    refreshButton.disabled = true;
 
     try {
         const usernames = Array.from(document.querySelectorAll('#leaderboardBody .leaderboard-entry'), row => row.dataset.username);
         const problems = [];
-        for (const username of usernames) {
+        for (const [i, username] of usernames.entries()) {
+            refreshButton.textContent = `Refreshing ${i + 1}/${usernames.length}…`;
             const { player, error } = await RequestPlayer(username);
             if (error) problems.push(`${username}: ${error}`);
             else if (player.warning) problems.push(player.warning);
         }
 
         await LoadLeaderboard();
-        if (problems.length) alert(problems.join("\n"));
+        if (problems.length) ShowToast("warning", `Refreshed ${usernames.length - problems.length} of ${usernames.length} players:`, problems);
+        else ShowToast("success", `Refreshed ${usernames.length} players`);
     } finally {
-        refreshLink.textContent = 'Refresh';
-        refreshLink.style.pointerEvents = 'auto';
+        refreshButton.textContent = 'Refresh';
+        refreshButton.disabled = false;
     }
 }
 
