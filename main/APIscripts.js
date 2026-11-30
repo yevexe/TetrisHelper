@@ -42,81 +42,76 @@ const COMPARISON_STATS = {
         { label: "Average Score", key: "avg", higherIsBetter: true, round: true }
     ]
 };
-console.log("Connecting to main server.....");
 
 //CONNECTING TO THE SERVER
-LoadLeaderboard().then(loaded => {
+loadLeaderboard().then(loaded => {
     if(!loaded && confirm("Could not connect to the leaderboard server.\n\nWould you like to reload the page?\n\n(If you don't, the leaderboard won't be available.)")){
         window.location.reload();
     }
 });
 
-  //regardless of if the user can connect to the server or not, they should still be able to use the website
-  document.querySelectorAll(".submitButton").forEach(submitButton => submitButton.onclick = (event) => (event.preventDefault(), SubmitButtonClick(submitButton)));
+//regardless of if the user can connect to the server or not, they should still be able to use the website
+document.querySelectorAll(".submitButton").forEach(submitButton => submitButton.onclick = () => searchPlayer(submitButton));
 
-async function DeleteEntry(username) {
-  try {
-    const res = await fetch(
-      `/api/leaderboard?username=${encodeURIComponent(username)}`,
-      { method: 'DELETE' }
-    );
-    //429 means this address deleted too many players this hour, the server says when to try again
-    if (res.status === 429) {
-      ShowToast("error", (await res.json()).error);
-      return;
+async function deletePlayer(username) {
+    try {
+        const res = await fetch(
+            `/api/leaderboard?username=${encodeURIComponent(username)}`,
+            { method: 'DELETE' }
+        );
+        //429 means this address deleted too many players this hour, the server says when to try again
+        if (res.status === 429) {
+            showToast("error", (await res.json()).error);
+            return;
+        }
+        //404 means someone else already deleted this player, so the table only needs to catch up
+        if (res.status !== 200 && res.status !== 404) throw new Error(`Status code: ${res.status}`);
+    } catch (err) {
+        console.error("Failed to delete:", err);
+        showToast("error", "Couldn't delete this player. Please try again.");
+        return;
     }
-    //404 means someone else already deleted this player, so the table only needs to catch up
-    if (res.status !== 200 && res.status !== 404) throw new Error(`Status code: ${res.status}`);
-    console.log(res.status === 200 ? "Deleted successfully" : "Player was already deleted");
-  } catch (err) {
-    console.error("Failed to delete:", err);
-    ShowToast("error", "Couldn't delete this player. Please try again.");
-    return;
-  }
-  await LoadLeaderboard();
+    await loadLeaderboard();
 }
 
-function createDeleteBtn(username, displayName) {
-    let td = document.createElement("td");
-    let btn = document.createElement("button");
-    btn.textContent = "×";
-    btn.classList.add("delete-btn");
-    btn.onclick = async function(e) {
+function createDeleteButton(username, displayName) {
+    let cell = document.createElement("td");
+    let button = document.createElement("button");
+    button.textContent = "×";
+    button.classList.add("delete-btn");
+    button.onclick = async function(e) {
         e.stopPropagation();
         if (confirm("Delete " + displayName + " from the leaderboard?")) {
-            btn.disabled = true;
+            button.disabled = true;
             try {
-                await DeleteEntry(username);
+                await deletePlayer(username);
             } finally {
-                btn.disabled = false;
+                button.disabled = false;
             }
         }
     };
-    td.appendChild(btn);
-    return td;
+    cell.appendChild(button);
+    return cell;
 }
 
 //Asks the server for one mode and type, the rows come back already sorted best first
 //Always shows what the highlighted tab and button say, whichever one of them was just clicked
-async function LoadLeaderboard(){
+async function loadLeaderboard(){
     const requestId = ++latestLeaderboardRequest;
     const mode = document.querySelector(".ld-GameModeName.active-tab").textContent.toLowerCase();
-    const type = SelectedLeaderboardButton().dataset.type;
+    const type = selectedLeaderboardTypeButton().dataset.type;
     try {
         const res = await fetch(`/api/leaderboard?mode=${mode}&type=${encodeURIComponent(type)}`);
         if(!res.ok) throw new Error(`Status code: ${res.status}`);
         const rows = await res.json();
         //a slower response from an earlier click should not replace what the user just asked for
-        if(requestId === latestLeaderboardRequest){
-            console.log('Leaderboard:', rows);
-            UpdateLeaderboardWithDatabaseInformation(rows, mode);
-        }
+        if(requestId === latestLeaderboardRequest) renderLeaderboard(rows, mode);
         return true;
     } catch(err) {
         console.error('Error loading leaderboard:', err);
         //don't leave the old mode's numbers showing under the newly selected tab, say why the table is empty instead
         if(requestId === latestLeaderboardRequest){
-            UpdateLeaderboardWithDatabaseInformation([], mode);
+            renderLeaderboard([], mode);
             const message = document.createElement("td");
             message.colSpan = document.querySelectorAll(".leaderboard-table thead th").length;
             message.classList.add("table-message");
@@ -127,37 +122,37 @@ async function LoadLeaderboard(){
     }
 }
 
-//Only changes the header's text, so the sorting arrow inside it stays
-function SetLeaderboardHeaders(mode){
+//The column names depend on the mode, e.g. "Top Time (s)" for races and "Top Score" for Ultra
+function setLeaderboardHeaders(mode){
     COMPARISON_STATS[mode].forEach((stat, i) => {
-        document.querySelector(`th#${LEADERBOARD_COLUMNS[i]}`).firstChild.nodeValue = stat.label.replace("Average", "Avg.") + (stat.unit ? ` (${stat.unit})` : "");
+        document.querySelector(`th#${LEADERBOARD_COLUMNS[i]}`).textContent = stat.label.replace("Average", "Avg.") + (stat.unit ? ` (${stat.unit})` : "");
     });
 }
 
 //The old rows are only replaced here once the new ones are ready, emptying the table any earlier makes the page jump up
-function UpdateLeaderboardWithDatabaseInformation(rows, mode){
+function renderLeaderboard(rows, mode){
     const body = document.getElementById("leaderboardBody");
     body.textContent = "";
-    SetLeaderboardHeaders(mode);
-    rows.forEach((row, i) => body.appendChild(CreateLeaderboardRow(i + 1, row, mode)));
+    setLeaderboardHeaders(mode);
+    rows.forEach((row, i) => body.appendChild(createLeaderboardRow(i + 1, row, mode)));
 
     //the whole table is only as fresh as its oldest player
     const updates = rows.map(row => row.updated_at);
     oldestUpdate = updates.length && !updates.includes(null) ? Math.min(...updates) : null;
-    ShowUpdatedAgo(rows.length > 0);
+    showUpdatedAgo(rows.length > 0);
 }
 
 //Only recalculates the text from the time it already has, it never asks the server for anything
-function ShowUpdatedAgo(hasRows = true){
+function showUpdatedAgo(hasRows = true){
     const label = document.getElementById("updatedAgo");
     if(!hasRows){
         label.textContent = "";
         return;
     }
-    label.textContent = `(${UpdatedAgoText()})`;
+    label.textContent = `(${updatedAgoText()})`;
 }
 
-function UpdatedAgoText(){
+function updatedAgoText(){
     if(oldestUpdate === null) return "Not updated yet";
     const minutes = Math.max(0, Math.floor((Date.now() / 1000 - oldestUpdate) / 60));
     if(minutes < 1) return "Updated just now";
@@ -165,71 +160,73 @@ function UpdatedAgoText(){
     if(minutes < 24 * 60) return `Updated ${Math.floor(minutes / 60)} h ago`;
     return `Updated ${Math.floor(minutes / (24 * 60))} d ago`;
 }
-setInterval(() => ShowUpdatedAgo(document.querySelectorAll(".leaderboard-entry").length > 0), 60 * 1000);
+setInterval(() => showUpdatedAgo(document.querySelectorAll(".leaderboard-entry").length > 0), 60 * 1000);
 
-function CreateLeaderboardRow(num, row, mode){
-    let newEntry = document.createElement("tr");
-    newEntry.classList.add("leaderboard-entry");
-    newEntry.dataset.username = row.username;
+function createLeaderboardRow(num, row, mode){
+    let tableRow = document.createElement("tr");
+    tableRow.classList.add("leaderboard-entry");
+    tableRow.dataset.username = row.username;
 
     let number = document.createElement("td");
     number.textContent = num;
     number.dataset.column = "num";
-    newEntry.appendChild(number);
+    tableRow.appendChild(number);
 
     let name = document.createElement("td");
     name.textContent = row.display_name;
     name.dataset.column = "name";
-    newEntry.appendChild(name);
+    tableRow.appendChild(name);
 
     COMPARISON_STATS[mode].forEach((stat, i) => {
         const value = row[stat.key];
         let cell = document.createElement("td");
-        cell.textContent = value ? `${stat.round ? Math.round(value) : value}` : "—";
+        //only a missing value is "—", a real 0 (e.g. first game played today) is shown as 0
+        cell.textContent = value === null || value === undefined ? "—" : `${stat.round ? Math.round(value) : value}`;
         cell.dataset.column = LEADERBOARD_COLUMNS[i];
-        newEntry.appendChild(cell);
+        tableRow.appendChild(cell);
     });
-    newEntry.appendChild(createDeleteBtn(row.username, row.display_name));
-    return newEntry;
+    tableRow.appendChild(createDeleteButton(row.username, row.display_name));
+    return tableRow;
 }
 
-[["username", 1], ["username1", 2]].forEach(([inputId, slot]) => {
-    document.getElementById(inputId).addEventListener('input', function() {
+[1, 2].forEach(slot => {
+    const input = document.getElementById("username" + slot);
+    input.addEventListener('input', function() {
         if (this.value.trim() === '') {
             players[slot] = null;
-            RenderComparison();
+            renderComparison();
         }
     });
     //Enter searches like the SUBMIT button next to the field, and does nothing while that button is busy
-    document.getElementById(inputId).addEventListener('keydown', function(event) {
-        if (event.key === "Enter") document.getElementById(slot === 2 ? "submitButton1" : "submitButton").click();
+    input.addEventListener('keydown', function(event) {
+        if (event.key === "Enter") document.getElementById("submitButton" + slot).click();
     });
 });
 
-async function SubmitButtonClick(submitButton){
-    const slot = submitButton.id === "submitButton1" ? 2 : 1;
-    const username = document.getElementById(slot === 2 ? "username1" : "username").value.trim();
+async function searchPlayer(submitButton){
+    const slot = submitButton.id === "submitButton2" ? 2 : 1;
+    const username = document.getElementById("username" + slot).value.trim();
 
     if(username === ""){
-        ShowToast("error", "Empty Input! Please enter a username.");
+        showToast("error", "Empty Input! Please enter a username.");
         return;
     }
 
     players[slot] = null;
-    RenderComparison();
+    renderComparison();
 
     //only this player's button waits for the answer, the other player can still be searched
     submitButton.disabled = true;
     try {
-        const { player, error } = await RequestPlayer(username);
+        const { player, error } = await requestPlayer(username);
         if(error){
-            ShowToast("error", error);
+            showToast("error", error);
             return;
         }
-        if(player.warning) ShowToast("warning", player.warning);
+        if(player.warning) showToast("warning", player.warning);
         players[slot] = player;
-        RenderComparison();
-        await LoadLeaderboard();
+        renderComparison();
+        await loadLeaderboard();
     } finally {
         submitButton.disabled = false;
     }
@@ -237,7 +234,7 @@ async function SubmitButtonClick(submitButton){
 
 //Asks the server to add or refresh a player, the server gets the stats from Jstris itself
 //Returns { player } or { error } with a message for the user
-async function RequestPlayer(username){
+async function requestPlayer(username){
     try {
         const res = await fetch('/api/leaderboard', {
             method: 'POST',
@@ -257,7 +254,7 @@ async function RequestPlayer(username){
 
 //Shows a message in the corner of the page instead of a blocking alert.
 //kind is "error", "warning" or "success", items become a bulleted list under the title
-function ShowToast(kind, title, items = []){
+function showToast(kind, title, items = []){
     const toast = document.createElement("div");
     toast.classList.add("toast", `toast-${kind}`);
 
@@ -288,17 +285,17 @@ function ShowToast(kind, title, items = []){
 }
 
 //functions for using the buttons on the leaderboard
-document.querySelectorAll(".ld-GameModeName").forEach(modeTab => modeTab.onclick = () => GameModeClick(modeTab))
+document.querySelectorAll(".ld-GameModeName").forEach(modeTab => modeTab.onclick = () => selectLeaderboardMode(modeTab));
 
-function GameModeClick(modeTab){
-    document.querySelectorAll(".ld-GameModeName").forEach(btn => btn.classList.remove("active-tab"));
+function selectLeaderboardMode(modeTab){
+    document.querySelectorAll(".ld-GameModeName").forEach(tab => tab.classList.remove("active-tab"));
     modeTab.classList.add("active-tab");
-    SetModeButtons(document.querySelector(".buttonGroupContainer.leaderboard"), modeTab.textContent.toLowerCase());
-    LoadLeaderboard();
+    setTypeButtons(document.querySelector(".buttonGroupContainer.leaderboard"), modeTab.textContent.toLowerCase());
+    loadLeaderboard();
 }
 
 //Gives each button slot this mode's variant and hides the slots the mode doesn't have, a hidden button can't stay selected
-function SetModeButtons(buttonGroup, mode){
+function setTypeButtons(buttonGroup, mode){
     const types = MODE_TYPES[mode];
     for(const button of buttonGroup.querySelectorAll("button")) {
         const type = types[button.dataset.slot];
@@ -318,42 +315,43 @@ function SetModeButtons(buttonGroup, mode){
     }
 }
 
-let buttons = document.querySelector(".buttonGroupContainer.leaderboard");
-        for(const button of buttons.querySelectorAll("button")) {
-            button.onclick = () => GameTypeClick(button, buttons.querySelectorAll("button"))
-        }
+const leaderboardTypeGroup = document.querySelector(".buttonGroupContainer.leaderboard");
+for(const button of leaderboardTypeGroup.querySelectorAll("button")) {
+    button.onclick = () => selectLeaderboardType(button, leaderboardTypeGroup.querySelectorAll("button"));
+}
 
-function SelectedLeaderboardButton(){
+function selectedLeaderboardTypeButton(){
     return document.querySelector(".buttonGroupContainer.leaderboard .active-type-button");
 }
 
-function GameTypeClick(typeButton, allButtons){
-    allButtons.forEach(btn => btn.classList.remove("active-type-button"));
+function selectLeaderboardType(typeButton, allButtons){
+    allButtons.forEach(button => button.classList.remove("active-type-button"));
     typeButton.classList.add("active-type-button");
-    LoadLeaderboard();
+    loadLeaderboard();
 }
+
 //functions for the comparison window
 //Each player's column has its own tabs and buttons, clicking on either side updates both
 document.querySelectorAll(".cmp-GameModeName").forEach(modeTab => modeTab.onclick = () => {
     document.querySelectorAll(".cmp-GameModeName").forEach(tab => tab.classList.toggle("active-tab", tab.textContent === modeTab.textContent));
-    document.querySelectorAll(".buttonGroupContainer.comparison").forEach(buttonGroup => SetModeButtons(buttonGroup, modeTab.textContent.toLowerCase()));
-    RenderComparison();
+    document.querySelectorAll(".buttonGroupContainer.comparison").forEach(buttonGroup => setTypeButtons(buttonGroup, modeTab.textContent.toLowerCase()));
+    renderComparison();
 });
 
 document.querySelectorAll(".buttonGroupContainer.comparison button").forEach((typeButton, _, allButtons) => typeButton.onclick = () => {
     allButtons.forEach(button => button.classList.toggle("active-type-button", button.dataset.slot === typeButton.dataset.slot));
-    RenderComparison();
+    renderComparison();
 });
 
 //The server only keeps variants a player has played, so a missing record means they never played it
-function FindRecord(player, mode, type){
+function findRecord(player, mode, type){
     return player?.records.find(record => record.mode === mode && record.type === type);
 }
 
-function RenderComparison(){
+function renderComparison(){
     const mode = document.querySelector(".cmp-GameModeName.active-tab").textContent.toLowerCase();
     const type = document.querySelector(".buttonGroupContainer.comparison .active-type-button").dataset.type;
-    const games = { 1: FindRecord(players[1], mode, type), 2: FindRecord(players[2], mode, type) };
+    const records = { 1: findRecord(players[1], mode, type), 2: findRecord(players[2], mode, type) };
 
     document.querySelectorAll(".comparisonResults").forEach(results => results.hidden = !players[1] && !players[2]);
 
@@ -362,7 +360,7 @@ function RenderComparison(){
         side.textContent = "";
         if(!players[slot]) continue;
 
-        const played = !!games[slot];
+        const played = !!records[slot];
         side.classList.toggle("noModeData", !played);
 
         const name = document.createElement("h4");
@@ -378,11 +376,11 @@ function RenderComparison(){
 
             const value = document.createElement("span");
             if(played){
-                const mine = games[slot][stat.key];
+                const mine = records[slot][stat.key];
                 value.textContent = `${stat.round ? Math.round(mine) : mine}${stat.unit || ""}`;
 
                 //whoever played a mode the other player never touched wins every stat in it
-                const theirs = games[otherSlot] ? games[otherSlot][stat.key] : null;
+                const theirs = records[otherSlot] ? records[otherSlot][stat.key] : null;
                 const wins = players[otherSlot] && (theirs === null || (stat.higherIsBetter ? mine > theirs : mine < theirs));
                 value.classList.toggle("stat-winner", !!wins);
             }
@@ -395,10 +393,13 @@ function RenderComparison(){
 let sortClickCount = 0;
 let lastSortedColumn = null;
 
-document.querySelectorAll("th").forEach(header => (header.id !== "num" && header.id !== "deleteCol") ? header.onclick = () => LeaderBoardTableEntrySort(header) : null);
-//The arrow and the underline come from CSS, which reads the header's aria-sort attribute
-function LeaderBoardTableEntrySort(header){
+//Every column except the row number and the delete buttons can be sorted
+document.querySelectorAll("th").forEach(header => {
+    if (header.id !== "num" && header.id !== "deleteCol") header.onclick = () => sortByHeader(header);
+});
 
+//The arrow and the underline come from CSS, which reads the header's aria-sort attribute
+function sortByHeader(header){
     for (const th of document.querySelectorAll("th")){
         th.removeAttribute("aria-sort");
     }
@@ -428,19 +429,19 @@ function sortLeaderboardRows(columnId, type) {
         return direction * (parseFloat(textA) - parseFloat(textB));
     });
 
-    let parent = document.getElementById("leaderboardBody");
-    parent.textContent = "";
+    let body = document.getElementById("leaderboardBody");
+    body.textContent = "";
     rows.forEach((row, i) => {
         row.firstElementChild.textContent = i + 1;
-        parent.appendChild(row);
+        body.appendChild(row);
     });
 }
 
-document.getElementById('refreshButton').onclick = RefreshLeaderboard;
+document.getElementById('refreshButton').onclick = refreshLeaderboard;
 
 //Asks the server about every player in the table one by one, the server only goes to Jstris
 //for players whose data is older than a minute. Problems are collected into one message at the end
-async function RefreshLeaderboard() {
+async function refreshLeaderboard() {
     const refreshButton = document.getElementById('refreshButton');
     refreshButton.disabled = true;
 
@@ -449,20 +450,16 @@ async function RefreshLeaderboard() {
         const problems = [];
         for (const [i, username] of usernames.entries()) {
             refreshButton.textContent = `Refreshing ${i + 1}/${usernames.length}…`;
-            const { player, error } = await RequestPlayer(username);
+            const { player, error } = await requestPlayer(username);
             if (error) problems.push(`${username}: ${error}`);
             else if (player.warning) problems.push(player.warning);
         }
 
-        await LoadLeaderboard();
-        if (problems.length) ShowToast("warning", `Refreshed ${usernames.length - problems.length} of ${usernames.length} players:`, problems);
-        else ShowToast("success", `Refreshed ${usernames.length} players`);
+        await loadLeaderboard();
+        if (problems.length) showToast("warning", `Refreshed ${usernames.length - problems.length} of ${usernames.length} players:`, problems);
+        else showToast("success", `Refreshed ${usernames.length} players`);
     } finally {
         refreshButton.textContent = 'Refresh';
         refreshButton.disabled = false;
     }
 }
-
-
-
-

@@ -1,12 +1,12 @@
 {
   "name": "tetrishelper",
-  "version": "0.6.6",
+  "version": "2.0.0",
   "description": "A Web App that compares two Jstris users together.",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
-  "author": "Yevgeniy Daniel Arsen",
+  "author": "Yevgeniy, Daniel",
   "license": "ISC",
   "dependencies": {
     "@libsql/client": "^0.17.3"

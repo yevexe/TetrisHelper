@@ -51,7 +51,7 @@ body {
     font-weight: normal;
     line-height: 1.1;
     color: rgb(211, 214, 216);
-    
+
     background-color: #1c2028;
     margin: 0;
     padding: 2em;
@@ -64,7 +64,7 @@ body {
 }
 
 h1{
-    font-size: 1rem; /* old was 4rem*/
+    font-size: 1rem;
     font-weight: bold;
     text-align: center;
 }
@@ -87,12 +87,6 @@ h4 {
     margin-bottom: 0.125rem;
     font-size: 1.728rem;
     font-weight: bold;
-    /* display: inline-block; */
-}
-
-h5{
-    font-size: 1.44rem;
-    font-weight: bold;
 }
 
 p {
@@ -103,7 +97,6 @@ p {
 p.author-list{
     font-size: 1em;
     margin-top: 0.25em;
-
 }
 
 p.copyright-text{
@@ -184,10 +177,6 @@ a{
     color: rgb(120, 124, 128);
 }
 
-.username{
-    width: auto;
-}
-
 /* Container for all page content */
 .body-container {
     align-items: flex-start;
@@ -201,14 +190,11 @@ a{
 /* ----------------- PLAYER FORMS STYLING ------------------------------------ */
 /* Player1/Player2 Submit Forms Styling */
 .submitButton{
-    border-color: #011936;
-    border-radius: 4px;
     background: #011936;
     border: 1.5px solid wheat;
     border-radius: 4px;
     color: wheat;
 }
-
 
 .submitButton:hover{
     cursor: pointer;
@@ -228,7 +214,6 @@ a{
     box-sizing: border-box;
     padding-left: 0.25rem;
 
-    border-color: #011936;
     background-color: #011936;
     border: 1.5px solid wheat;
     border-radius: 4px;
@@ -238,10 +223,9 @@ a{
     outline: none; /* Removes blue highlight on mac/win around the form*/
 }
 
-/* BUTTON STRIP 40L/10L 20L/18L 100L 1000L etc. */
-.buttonGroupContainer button { 
+/* Variant buttons (40L, 20L, 100L, 1000L…) */
+.buttonGroupContainer button {
     background: #011936;
-    /* border: 1.5px solid wheat; */
     border: 1.5px solid wheat;
     border-radius: 4px;
     color: wheat;
@@ -249,7 +233,6 @@ a{
     cursor: pointer;
     font-size: 0.9rem;
     font-weight: bold;
-    transition: filter 0.2s ease-in;
 
     margin-bottom: 0.5rem;
 }
@@ -261,10 +244,6 @@ a{
 .active-type-button {
     box-shadow: 0 0 8px 2px #d0bc73; /* subtle glow effect */
 }
-
-/* .buttonGroupSelector button:hover {
-    filter: drop-shadow(1px 1px 4px wheat);
-} */
 
 /* Footer Styling */
 footer{
@@ -328,11 +307,6 @@ footer{
 }
 
 /* ---------- GAME SELECTION MENU END ---------- */
-.active-tab {
-    text-decoration: underline;
-    font-weight: bold;
-    cursor: pointer;
-}
 
 /* Table styling */
 .leaderboard-table {
@@ -402,13 +376,10 @@ footer{
     content: "▼";
     visibility: visible;
 }
-/* Optional: hover highlight on rows */
+/* Hover highlight on rows */
 .leaderboard-table tbody tr:hover td {
     background-color: rgba(211, 214, 216, 0.05);
-    cursor: pointer;
 }
-
-
 
 .jstris-link {
     font-size: 1.5rem;

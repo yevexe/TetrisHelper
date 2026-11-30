@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>TetrisHelper (v1.0.0)</title>
+        <title>TetrisHelper (v2.0.0)</title>
         <link rel="stylesheet" href="style.css">
         <link rel="icon" type="image/x-icon" href="favicon.ico">
         <script src="APIscripts.js" defer></script>
@@ -12,16 +12,15 @@
     <body>
         <div class="body-container">
             <header>
-                 <h1><img src="images/logo.gif" alt="TetrisHelper logo">(v1.0.0)</h1>
+                 <h1><img src="images/logo.gif" alt="TetrisHelper logo">(v2.0.0)</h1>
             </header>
 
             <p class="author-list">
                 <b>Authors:</b>
                     <a href="https://github.com/yevexe" target="_blank">Yevgeniy</a>,
-                    <a href="https://github.com/AtomicRecall" target="_blank">Daniel</a>,
-                    <a href="https://github.com/YaArsen" target="_blank">Arsen</a>
+                    <a href="https://github.com/AtomicRecall" target="_blank">Daniel</a>
             </p>
-    
+
             <p><a href="https://jstris.jezevec10.com/sprint" target="_blank" class="jstris-link">Jstris</a> is a fast-paced, browser-based Tetris game with a competitive
                 community and a public API that tracks detailed user and gameplay data. 
                 This project transforms that data into a personalized analytics tool 
@@ -29,40 +28,13 @@
             </p>
 
             <h2>Player vs. Player Data Comparison</h2>
-            <p class="description">Enter usernames to compare performance across various game modes.</p>
+            <p>Enter usernames to compare performance across various game modes.</p>
 
             <div class="comparison-Container">
                 <div class="comparisonColumns">
                     <div class="comparisonColumn">
-                        <div class="EnterUsername-Form">
+                        <div>
                             <h3>Player 1</h3>
-                            <input type="text" name="username" id="username" class="user" placeholder="Enter Username">
-                            <input class="submitButton" id="submitButton" type="submit" value="SUBMIT">
-                        </div>
-
-                        <div class="comparisonResults" hidden>
-                            <div class="leaderboard-header-with-buttons">
-                                <div>
-                                    <span class="cmp-GameModeName active-tab">Sprint</span>
-                                    <span class="cmp-GameModeName">Cheese</span>
-                                    <span class="cmp-GameModeName">Survival</span>
-                                    <span class="cmp-GameModeName">Ultra</span>
-                                </div>
-                                <hr>
-                                <div class="buttonGroupContainer comparison">
-                                    <button data-slot="0" data-type="40L" class="active-type-button">40L</button>
-                                    <button data-slot="1" data-type="20L" class="">20L</button>
-                                    <button data-slot="2" data-type="100L" class="">100L</button>
-                                    <button data-slot="3" data-type="1000L" class="">1000L</button>
-                                </div>
-                            </div>
-                            <div id="playerStats1"></div>
-                        </div>
-                    </div>
-
-                    <div class="comparisonColumn">
-                        <div class="EnterUsername-Form">
-                            <h3>Player 2</h3>
                             <input type="text" name="username" id="username1" class="user" placeholder="Enter Username">
                             <input class="submitButton" id="submitButton1" type="submit" value="SUBMIT">
                         </div>
@@ -78,9 +50,36 @@
                                 <hr>
                                 <div class="buttonGroupContainer comparison">
                                     <button data-slot="0" data-type="40L" class="active-type-button">40L</button>
-                                    <button data-slot="1" data-type="20L" class="">20L</button>
-                                    <button data-slot="2" data-type="100L" class="">100L</button>
-                                    <button data-slot="3" data-type="1000L" class="">1000L</button>
+                                    <button data-slot="1" data-type="20L">20L</button>
+                                    <button data-slot="2" data-type="100L">100L</button>
+                                    <button data-slot="3" data-type="1000L">1000L</button>
+                                </div>
+                            </div>
+                            <div id="playerStats1"></div>
+                        </div>
+                    </div>
+
+                    <div class="comparisonColumn">
+                        <div>
+                            <h3>Player 2</h3>
+                            <input type="text" name="username" id="username2" class="user" placeholder="Enter Username">
+                            <input class="submitButton" id="submitButton2" type="submit" value="SUBMIT">
+                        </div>
+
+                        <div class="comparisonResults" hidden>
+                            <div class="leaderboard-header-with-buttons">
+                                <div>
+                                    <span class="cmp-GameModeName active-tab">Sprint</span>
+                                    <span class="cmp-GameModeName">Cheese</span>
+                                    <span class="cmp-GameModeName">Survival</span>
+                                    <span class="cmp-GameModeName">Ultra</span>
+                                </div>
+                                <hr>
+                                <div class="buttonGroupContainer comparison">
+                                    <button data-slot="0" data-type="40L" class="active-type-button">40L</button>
+                                    <button data-slot="1" data-type="20L">20L</button>
+                                    <button data-slot="2" data-type="100L">100L</button>
+                                    <button data-slot="3" data-type="1000L">1000L</button>
                                 </div>
                             </div>
                             <div id="playerStats2"></div>
@@ -98,8 +97,7 @@
                     <span id="updatedAgo" class="updated-ago"></span>
                 </div>
 
-                <!-- ----------- GAMEMODE SELECTION START ------------->
-                <div class="leaderboard-header-with-buttons"> 
+                <div class="leaderboard-header-with-buttons">
                     <div>
                         <span class="ld-GameModeName active-tab">Sprint</span>
                         <span class="ld-GameModeName">Cheese</span>
@@ -107,19 +105,17 @@
                         <span class="ld-GameModeName">Ultra</span>
                     </div>
                     <hr>
-                    <div class="buttonGroupContainer leaderboard"> <!-- BUTTONS START -->
+                    <div class="buttonGroupContainer leaderboard">
                         <button data-slot="0" data-type="40L" class="active-type-button">40L</button>
-                        <button data-slot="1" data-type="20L" class="">20L</button>
-                        <button data-slot="2" data-type="100L" class="">100L</button>
-                        <button data-slot="3" data-type="1000L" class="">1000L</button>
-                    </div> <!-- BUTTONS END -->
-                </div> <!-- ----------- GAMEMODE SELECTION END ------------->
-                
-                <!-- ----------- TABLE START ------------- -->
+                        <button data-slot="1" data-type="20L">20L</button>
+                        <button data-slot="2" data-type="100L">100L</button>
+                        <button data-slot="3" data-type="1000L">1000L</button>
+                    </div>
+                </div>
+
                 <table class="leaderboard-table">
-                    <!-- HEADER START -->
-                    <thead class="leaderboard-topStaticSortTab">
-                        <tr class="sortingButtons">
+                    <thead>
+                        <tr>
                             <th id="num">№</th>
                             <th id="name">Name</th>
                             <th id="TopTime">Top Time (s)</th>
@@ -129,23 +125,12 @@
                             <th id="AvgTime">Avg. Time (s)</th>
                             <th id="deleteCol"></th>
                         </tr>
-                    </thead> <!-- HEADER END -->
+                    </thead>
 
-                    <tbody id="leaderboardBody"> <!-- BODY START -->
-
-
-
-
-
-                    </tbody> <!-- BODY START -->
-                </table><!-- ----------- TABLE START END ------------- -->
+                    <!-- Rows are added by APIscripts.js -->
+                    <tbody id="leaderboardBody"></tbody>
+                </table>
             </div>
-
-
-
-
-
-
 
             <footer id="footer">
                 <p class="copyright-text">© 2025 IdeaForge</p>
@@ -153,10 +138,6 @@
 
             <!-- Messages for the user (search errors, refresh results) are added here by APIscripts.js -->
             <div id="toasts" class="toasts" aria-live="polite"></div>
-
         </div>
-
-
-
     </body>
 </html>
