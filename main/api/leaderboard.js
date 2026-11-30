@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { createClient } from '@libsql/client';
 
 const client = createClient({
@@ -30,9 +30,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // How many times one IP address may do each action per hour. Cache hits and reading the leaderboard are not counted:
 // "add" is a player who isn't saved yet (new name or typo), "refresh" is a saved player whose data is stale
 const HOURLY_LIMITS = { add: 10, refresh: 60, delete: 5 };
+// 1 hour. Actions are counted in periods of this length (window_start is when the current one began);
+// when a period ends, the count starts again from 1
 const LIMIT_WINDOW_SECONDS = 60 * 60;
-// A counter older than this isn't needed by any limit, so it is deleted
-const LIMIT_RETENTION_SECONDS = 24 * 60 * 60;
+// 24 hours. Counters whose period began longer ago than this are deleted
+const DELETE_COUNTERS_AFTER_SECONDS = 24 * 60 * 60;
 
 // Returns the username in lowercase, or null if it can't be a Jstris username
 function normalizeUsername(raw) {
@@ -45,22 +47,22 @@ function nowSeconds() {
 }
 
 // Jstris counts "days" back from today, so the date of the first game never goes stale once it's stored
-function daysAgoToDate(days) {
-  return days > 0 ? new Date(Date.now() - days * DAY_MS).toISOString().slice(0, 10) : null;
+function getFirstPlayedDate(daysPlayed) { 
+  return daysPlayed > 0 ? new Date(Date.now() - daysPlayed * DAY_MS).toISOString().slice(0, 10) : null;
 }
 
-function daysSince(date) {
-  return date ? Math.floor((Date.now() - Date.parse(date)) / DAY_MS) : null;
+function getDaysPlayed(firstPlayed) {
+  return firstPlayed ? Math.floor((Date.now() - Date.parse(firstPlayed)) / DAY_MS) : null;
 }
 
-// Only a salted hash of the visitor's address is stored. The salt lives in Vercel's environment variables,
+// Only an HMAC of the visitor's address is stored. Its secret key lives in Vercel's environment variables,
 // not in the database, so a leaked database can't be turned back into addresses by hashing every possible IP
 function hashIp(req) {
-  const salt = process.env.IP_HASH_SALT;
-  if (!salt) throw new Error('IP_HASH_SALT is not set');
+  const secret = process.env.IP_HASH_SALT;
+  if (!secret) throw new Error('IP_HASH_SALT is not set');
   // Vercel sets these headers itself, with the visitor's address first
   const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  return createHash('sha256').update(salt + ip).digest('hex');
+  return createHmac('sha256', secret).update(ip).digest('hex');
 }
 
 // Counts one action for this address and says whether it is still within the hourly limit. A single upsert
@@ -68,7 +70,7 @@ function hashIp(req) {
 async function useLimit(ipHash, action) {
   const now = nowSeconds();
   const [, result] = await client.batch([
-    { sql: 'DELETE FROM rate_limits WHERE window_start < ?', args: [now - LIMIT_RETENTION_SECONDS] },
+    { sql: 'DELETE FROM rate_limits WHERE window_start < ?', args: [now - DELETE_COUNTERS_AFTER_SECONDS] },
     {
       sql:  `INSERT INTO rate_limits (ip_hash, action, window_start, count) VALUES (?, ?, ?, 1)
              ON CONFLICT (ip_hash, action) DO UPDATE SET
@@ -79,7 +81,10 @@ async function useLimit(ipHash, action) {
     },
   ], 'write');
   const { count, window_start } = result.rows[0];
-  const minutes = Math.max(1, Math.ceil((window_start + LIMIT_WINDOW_SECONDS - now) / 60));
+  const windowEnds = window_start + LIMIT_WINDOW_SECONDS;   // when the current 1-hour window ends
+  const secondsLeft = windowEnds - now;                     // how long until then
+  // Rounded up, so "try again in N minutes" is never too early, and never says 0 minutes
+  const minutes = Math.max(1, Math.ceil(secondsLeft / 60));
   return { allowed: count <= HOURLY_LIMITS[action], tryAgain: `please try again in ${minutes} minute${minutes === 1 ? '' : 's'}` };
 }
 
@@ -113,7 +118,7 @@ async function fetchFromJstris(name) {
         max: data.max,
         avg: data.avg,
         games: data.games,
-        first_played: daysAgoToDate(data.days),
+        first_played: getFirstPlayedDate(data.days),
       })),
   };
 }
@@ -163,7 +168,7 @@ function playerResponse(username, player, updatedAt, warning) {
     username,
     displayName: player.displayName,
     updatedAt,
-    records: player.records.map(({ first_played, ...record }) => ({ ...record, days: daysSince(first_played) })),
+    records: player.records.map(({ first_played, ...record }) => ({ ...record, days: getDaysPlayed(first_played) })),
     ...(warning && { warning }),
   };
 }
