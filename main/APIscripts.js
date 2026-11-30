@@ -50,7 +50,6 @@ loadLeaderboard().then(loaded => {
     }
 });
 
-//regardless of if the user can connect to the server or not, they should still be able to use the website
 document.querySelectorAll(".submitButton").forEach(submitButton => submitButton.onclick = () => searchPlayer(submitButton));
 
 async function deletePlayer(username) {
@@ -189,8 +188,10 @@ function createLeaderboardRow(num, row, mode){
     return tableRow;
 }
 
-[1, 2].forEach(slot => {
+//slot is the player's number in the comparison: 1 or 2, the same number ends the ids of their field and SUBMIT button
+function setUpPlayerInput(slot){
     const input = document.getElementById("username" + slot);
+    //clearing the field removes this player from the comparison
     input.addEventListener('input', function() {
         if (this.value.trim() === '') {
             players[slot] = null;
@@ -201,7 +202,9 @@ function createLeaderboardRow(num, row, mode){
     input.addEventListener('keydown', function(event) {
         if (event.key === "Enter") document.getElementById("submitButton" + slot).click();
     });
-});
+}
+setUpPlayerInput(1);
+setUpPlayerInput(2);
 
 async function searchPlayer(submitButton){
     const slot = submitButton.id === "submitButton2" ? 2 : 1;
